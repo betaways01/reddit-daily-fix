@@ -1,0 +1,21 @@
+{
+  "name": "RedditDailyFix - Community Solutions",
+  "short_name": "RedditDailyFix",
+  "description": "Solve your daily challenges with community-tested solutions from Reddit",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#FF4500",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "health", "lifestyle"],
+  "lang": "en-US",
+  "scope": "/"
+}
