@@ -26,6 +26,9 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   console.error("❌ Error:", err.message)
+  if (err.stack) {
+    console.error("   Stack:", err.stack.split("\n").slice(0, 3).join("\n         "))
+  }
 
   if (err instanceof AppError) {
     res.status(err.statusCode).json(err.toResponse())
