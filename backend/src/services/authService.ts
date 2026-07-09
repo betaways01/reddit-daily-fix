@@ -1,5 +1,4 @@
-import { createRequire } from "node:module"
-const nodeCrypto = createRequire(import.meta.url)("crypto") as typeof import("crypto")
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto"
 import * as jose from "jose"
 
 const JWT_ACCESS_SECRET = new TextEncoder().encode(
@@ -23,22 +22,22 @@ const SALT_LENGTH = 16
 const KEY_LENGTH = 64
 
 export function hashPassword(password: string): string {
-  const salt = nodeCrypto.randomBytes(SALT_LENGTH).toString("hex")
-  const hash = nodeCrypto.scryptSync(password, salt, KEY_LENGTH).toString("hex")
+  const salt = randomBytes(SALT_LENGTH).toString("hex")
+  const hash = scryptSync(password, salt, KEY_LENGTH).toString("hex")
   return `${salt}:${hash}`
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [salt, hash] = stored.split(":")
   if (!salt || !hash) return false
-  const computed = nodeCrypto.scryptSync(password, salt, KEY_LENGTH)
+  const computed = scryptSync(password, salt, KEY_LENGTH)
   const storedBuf = Buffer.from(hash, "hex")
   if (computed.length !== storedBuf.length) return false
-  return nodeCrypto.timingSafeEqual(computed, storedBuf)
+  return timingSafeEqual(computed, storedBuf)
 }
 
 export async function signAccessToken(payload: Omit<TokenPayload, "iat" | "exp">): Promise<string> {
-  return new jose.SignJWT({ ...payload, jti: nodeCrypto.randomUUID() } as jose.JWTPayload)
+  return new jose.SignJWT({ ...payload, jti: randomUUID() } as jose.JWTPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(ACCESS_TOKEN_EXPIRY)
@@ -46,7 +45,7 @@ export async function signAccessToken(payload: Omit<TokenPayload, "iat" | "exp">
 }
 
 export async function signRefreshToken(payload: Omit<TokenPayload, "iat" | "exp">): Promise<string> {
-  return new jose.SignJWT({ ...payload, jti: nodeCrypto.randomUUID() } as jose.JWTPayload)
+  return new jose.SignJWT({ ...payload, jti: randomUUID() } as jose.JWTPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(REFRESH_TOKEN_EXPIRY)

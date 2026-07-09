@@ -1,5 +1,10 @@
 import "express-async-errors"
 import express from "express"
+import { webcrypto } from "node:crypto"
+
+if (!(globalThis as Record<string, unknown>).crypto) {
+  ;(globalThis as Record<string, unknown>).crypto = webcrypto
+}
 import cors from "cors"
 import { config } from "./config.js"
 import { apiLimiter } from "./middleware/rateLimiter.js"
