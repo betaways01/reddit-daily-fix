@@ -1,6 +1,6 @@
 import { Router, type Response } from "express"
 import { z } from "zod"
-import { randomUUID } from "node:crypto"
+import crypto from "node:crypto"
 import { hashPassword, verifyPassword, signAccessToken, signRefreshToken, verifyRefreshToken } from "../services/authService.js"
 import {
   createUser, getUserByEmail, getUserById, updateLastLogin,
@@ -38,7 +38,7 @@ router.post("/auth/register", async (req: AuthenticatedRequest, res: Response) =
     throw new AppError("An account with this email already exists", 409, "EMAIL_EXISTS")
   }
 
-  const id = randomUUID()
+  const id = crypto.randomUUID()
   const passwordHash = hashPassword(password)
   const user = createUser(id, email, username, passwordHash)
 
