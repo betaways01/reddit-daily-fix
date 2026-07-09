@@ -1,6 +1,6 @@
 import { Router, type Response } from "express"
 import { z } from "zod"
-import crypto from "node:crypto"
+import * as crypto from "node:crypto"
 import { hashPassword, verifyPassword, signAccessToken, signRefreshToken, verifyRefreshToken } from "../services/authService.js"
 import {
   createUser, getUserByEmail, getUserById, updateLastLogin,

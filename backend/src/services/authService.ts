@@ -1,4 +1,4 @@
-import crypto from "node:crypto"
+import * as crypto from "node:crypto"
 import * as jose from "jose"
 import { config } from "../config.js"
 

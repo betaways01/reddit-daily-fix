@@ -2,13 +2,10 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "NIXPACKS",
-    "buildCommand": "npm install --workspace=backend --include-workspace-root",
-    "nixpacksPlan": {
-      "providers": ["node"]
-    }
+    "buildCommand": "true"
   },
   "deploy": {
-    "startCommand": "npm run start --workspace=backend",
+    "startCommand": "node --import tsx src/server.ts",
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 30
   }
