@@ -4,9 +4,10 @@ export interface Solution {
   subreddit: string
   threadUrl: string
   threadTitle: string
-  author: string
   date: string
   score: number
+  /** Reddit fullname (t1_xxx comment / t3_xxx post) — lets us re-check the source still exists */
+  sourceId?: string
 }
 
 export interface SearchRequest {
@@ -29,6 +30,8 @@ export interface SearchResponse {
   solutions: Solution[]
   count: number
   aiEnhanced: boolean
+  /** True when results are locally generated sample data, not Reddit content */
+  demo: boolean
 }
 
 export interface SuggestSubredditsResponse {

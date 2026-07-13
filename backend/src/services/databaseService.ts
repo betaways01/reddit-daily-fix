@@ -48,9 +48,17 @@ function getDb(): Database.Database {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       solution_data TEXT NOT NULL,
       problem_query TEXT NOT NULL,
-      saved_at TEXT NOT NULL DEFAULT (datetime('now'))
+      saved_at TEXT NOT NULL DEFAULT (datetime('now')),
+      validated_at TEXT
     )
   `)
+
+  // Migration for databases created before the validated_at column existed
+  try {
+    db.exec(`ALTER TABLE saved_solutions ADD COLUMN validated_at TEXT`)
+  } catch {
+    // Column already exists
+  }
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS refresh_tokens (
@@ -251,6 +259,30 @@ export function getSavedSolutions(userId: string): SavedSolution[] {
 export function isSolutionSaved(userId: string, threadUrl: string): boolean {
   const saved = getSavedSolutions(userId)
   return saved.some((s) => s.solutionData.threadUrl === threadUrl)
+}
+
+/** Saved solutions not re-checked against Reddit since `cutoffIso` (or never checked). */
+export function getStaleSavedSolutions(userId: string, cutoffIso: string, limit: number = 20): Array<{ id: number; sourceId?: string }> {
+  const rows = getDb().prepare(
+    "SELECT id, solution_data FROM saved_solutions WHERE user_id = ? AND (validated_at IS NULL OR validated_at < ?) LIMIT ?"
+  ).all(userId, cutoffIso, limit) as Array<{ id: number; solution_data: string }>
+
+  return rows.map((row) => {
+    try {
+      const data = JSON.parse(row.solution_data) as { sourceId?: string }
+      return { id: row.id, sourceId: data.sourceId }
+    } catch {
+      return { id: row.id }
+    }
+  })
+}
+
+export function markSavedSolutionValidated(id: number): void {
+  getDb().prepare("UPDATE saved_solutions SET validated_at = datetime('now') WHERE id = ?").run(id)
+}
+
+export function deleteSavedSolutionById(id: number): void {
+  getDb().prepare("DELETE FROM saved_solutions WHERE id = ?").run(id)
 }
 
 export function getSavedSolutionCount(userId: string): number {

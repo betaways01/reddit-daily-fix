@@ -8,7 +8,9 @@ import type {
   SavedSolution,
 } from "../types/index.js"
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5001"
+// In production the frontend is served by the backend itself, so the API is
+// same-origin ("" base). In dev, Vite runs separately and talks to :5001.
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:5001")
 
 const client = axios.create({
   baseURL: API_URL,

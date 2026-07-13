@@ -50,6 +50,7 @@ router.post("/search", async (req: Request, res: Response, next: NextFunction) =
       solutions: result.solutions,
       count: result.solutions.length,
       aiEnhanced: result.aiEnhanced,
+      demo: result.demo,
     }
 
     res.json(response)

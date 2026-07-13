@@ -1,4 +1,4 @@
-import { ExternalLink, ArrowUp, Clock, User, MessageSquare, Copy, Check, Bookmark, Share2, FileDown } from "lucide-react"
+import { ExternalLink, ArrowUp, Clock, MessageSquare, Copy, Check, Bookmark, Share2, FileDown } from "lucide-react"
 import { useState, useCallback, useEffect } from "react"
 import type { Solution } from "../types/index.js"
 import { useAuth } from "../context/AuthContext.js"
@@ -109,7 +109,7 @@ export default function SolutionCard({ solution, index, problemQuery = "" }: Sol
     const markdown = [
       `# Solution from r/${solution.subreddit}`,
       "",
-      `**Upvotes:** ${formatUpvotes(solution.upvotes)} | **Author:** u/${solution.author} | **Date:** ${formatDate(solution.date)}`,
+      `**Upvotes:** ${formatUpvotes(solution.upvotes)} | **Date:** ${formatDate(solution.date)}`,
       "",
       `> ${solution.text.replace(/\n/g, "\n> ")}`,
       "",
@@ -160,10 +160,6 @@ export default function SolutionCard({ solution, index, problemQuery = "" }: Sol
       </div>
 
       <div className="flex flex-wrap items-center gap-5 text-xs text-gray-400 dark:text-gray-500 mb-4">
-        <span className="inline-flex items-center gap-1.5">
-          <User className="w-3.5 h-3.5" />
-          u/{solution.author}
-        </span>
         <span className="inline-flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5" />
           {formatDate(solution.date)}

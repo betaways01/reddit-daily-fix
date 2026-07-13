@@ -19,6 +19,7 @@ import type { Solution, SearchStep, SubredditSuggestion } from "./types/index.js
 
 function AppContent() {
   const [solutions, setSolutions] = useState<Solution[]>([])
+  const [isDemo, setIsDemo] = useState(false)
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +52,7 @@ function AppContent() {
           Object.keys(filters).length > 0 ? filters as Record<string, unknown> : undefined,
         )
         setSolutions(searchResult.solutions)
+        setIsDemo(Boolean(searchResult.demo))
         setStep("results")
         addToHistory(problemText)
       } catch (err) {
@@ -76,6 +78,7 @@ function AppContent() {
         Object.keys(filters).length > 0 ? filters as Record<string, unknown> : undefined,
       )
       setSolutions(result.solutions)
+      setIsDemo(Boolean(result.demo))
       setStep("results")
       addToHistory(problem)
     } catch (err) {
@@ -96,6 +99,7 @@ function AppContent() {
 
   const handleRetry = useCallback(() => {
     setSolutions([])
+    setIsDemo(false)
     setSuggestions([])
     setSelectedSubreddits([])
     setError(null)
@@ -171,7 +175,7 @@ function AppContent() {
         )}
 
         {(solutions.length > 0 || loading || error) && step !== "idle" && (
-          <ResultsList solutions={solutions} loading={loading} problem={problem} error={error} onRetry={handleRetry} />
+          <ResultsList solutions={solutions} loading={loading} problem={problem} error={error} onRetry={handleRetry} demo={isDemo} />
         )}
 
           </>
@@ -180,7 +184,7 @@ function AppContent() {
         <footer className="mt-20 text-center">
           <div className="card-glass inline-block">
             <p className="text-sm text-gray-400 dark:text-gray-500">
-              Powered by the Reddit community. Solutions link to original threads &amp; authors.
+              Powered by the Reddit community. Every solution links back to its original thread on Reddit.
             </p>
           </div>
         </footer>

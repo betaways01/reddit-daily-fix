@@ -57,7 +57,7 @@ async function fetchSubredditSolutions(
         if (!comments || !Array.isArray(comments)) continue
 
         for (const rawComment of comments) {
-          const comment = rawComment as { body?: string; score: number; author?: { name: string }; created_utc: number }
+          const comment = rawComment as { body?: string; score: number; name?: string; created_utc: number }
           if (!comment?.body || comment.body === "[deleted]" || comment.body === "[removed]") continue
           if (comment.score < config.solution.minUpvotes || comment.body.length < config.solution.minLength) continue
 
@@ -67,9 +67,9 @@ async function fetchSubredditSolutions(
             subreddit,
             threadUrl: `https://reddit.com${post.permalink}`,
             threadTitle: post.title,
-            author: comment.author?.name || "Anonymous",
             date: new Date(comment.created_utc * 1000).toISOString(),
             score: calculateRelevanceScore({ body: comment.body, score: comment.score }, keywords),
+            sourceId: comment.name,
           })
         }
 
@@ -82,9 +82,9 @@ async function fetchSubredditSolutions(
               subreddit,
               threadUrl: `https://reddit.com${post.permalink}`,
               threadTitle: post.title,
-              author: post.author?.name || "Anonymous",
               date: new Date(post.created_utc * 1000).toISOString(),
               score: calculateRelevanceScore({ body: post.selftext, score: post.score }, keywords),
+              sourceId: (post as unknown as { name?: string }).name,
             })
           }
         }
@@ -104,7 +104,7 @@ export async function getSolutions(
   problem: string,
   subreddits?: string[],
   filters?: SearchFilters,
-): Promise<{ solutions: Solution[]; subreddits: string[]; aiEnhanced: boolean }> {
+): Promise<{ solutions: Solution[]; subreddits: string[]; aiEnhanced: boolean; demo: boolean }> {
   let selectedSubreddits = subreddits?.length ? subreddits : findSubreddits(problem)
   let aiEnhanced = false
 
@@ -119,12 +119,13 @@ export async function getSolutions(
   const keywords = extractKeywords(problem)
 
   if (!isRedditConfigured()) {
-    console.log("ℹ️  Reddit API not configured – returning demo results")
+    console.log("ℹ️  Reddit API not configured – returning sample (demo) results, clearly flagged as such")
     const demos = generateDemoResults(problem, selectedSubreddits)
     return {
       solutions: applyFilters(demos, filters || {}),
       subreddits: selectedSubreddits,
       aiEnhanced,
+      demo: true,
     }
   }
 
@@ -135,6 +136,7 @@ export async function getSolutions(
       solutions: applyFilters(cached, filters || {}),
       subreddits: selectedSubreddits,
       aiEnhanced,
+      demo: false,
     }
   }
 
@@ -152,7 +154,45 @@ export async function getSolutions(
   const limited = sorted.slice(0, filters?.maxResults || config.solution.maxResults)
 
   await setCachedResults(problem, selectedSubreddits, limited)
-  return { solutions: limited, subreddits: selectedSubreddits, aiEnhanced }
+  return { solutions: limited, subreddits: selectedSubreddits, aiEnhanced, demo: false }
+}
+
+/**
+ * Checks whether a saved piece of Reddit content still exists and has not been
+ * deleted or removed. Returns false when the source is gone (so the copy must be
+ * purged), true when it is still live, and null when we cannot tell (not
+ * configured, transient error) — callers should keep the copy in that case and
+ * retry later.
+ */
+export async function isContentStillAvailable(sourceId: string | undefined): Promise<boolean | null> {
+  if (!sourceId || !isRedditConfigured()) return null
+  const client = getRedditClient()
+  const id = sourceId.replace(/^t[13]_/, "")
+
+  try {
+    if (sourceId.startsWith("t1_")) {
+      const comment = await (client.getComment(id) as unknown as {
+        fetch(): Promise<{ body?: string; author?: { name?: string } }>
+      }).fetch()
+      if (!comment) return false
+      if (comment.body === "[deleted]" || comment.body === "[removed]") return false
+      if (!comment.author?.name || comment.author.name === "[deleted]") return false
+      return true
+    }
+
+    const post = await (client.getSubmission(id) as unknown as {
+      fetch(): Promise<{ selftext?: string; removed_by_category?: string | null; author?: { name?: string } }>
+    }).fetch()
+    if (!post) return false
+    if (post.removed_by_category) return false
+    if (post.selftext === "[deleted]" || post.selftext === "[removed]") return false
+    if (!post.author?.name || post.author.name === "[deleted]") return false
+    return true
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode
+    if (status === 404) return false
+    return null
+  }
 }
 
 function deduplicateSolutions(solutions: Solution[]): Solution[] {
@@ -183,66 +223,67 @@ function sortSolutions(a: Solution, b: Solution, sortBy?: string): number {
   }
 }
 
+// Sample results shown ONLY when the Reddit API is not configured. They are
+// locally authored placeholder text — NOT Reddit content — and are flagged with
+// demo: true so the UI labels them as sample data. Links point to the real
+// subreddit landing page, never to a fabricated thread.
 function generateDemoResults(problem: string, subreddits: string[]): Solution[] {
   const now = Date.now()
   const day = (d: number) => new Date(now - d * 86400000).toISOString()
+  const subUrl = (sub: string) => `https://reddit.com/r/${sub}/`
 
-  return [
+  const samples: Array<{ text: string; upvotes: number; sub: string; title: string; days: number; score: number }> = [
     {
-      text: `Start small and build consistency. Instead of trying to solve "${problem}" all at once, break it down into tiny daily actions. Even 5 minutes a day compounds into remarkable progress over weeks and months. The key is showing up every day, no matter how small the effort.`,
-      upvotes: 2340, subreddit: subreddits[0] || "selfimprovement",
-      threadUrl: "https://reddit.com/r/selfimprovement/comments/example1",
-      threadTitle: `How I finally overcame my struggle with ${problem}`,
-      author: "ProgressWarrior", date: day(3), score: 15.4,
+      text: `Start small and build consistency. Instead of trying to solve "${problem}" all at once, break it down into tiny daily actions. Even 5 minutes a day compounds into remarkable progress over weeks and months.`,
+      upvotes: 2340, sub: subreddits[0] || "selfimprovement",
+      title: "Sample result — start small and stay consistent", days: 3, score: 15.4,
     },
     {
-      text: `The two-minute rule changed everything for me: if something takes less than two minutes, do it immediately. This prevents small tasks from piling up and creates momentum. Applied to "${problem}", start with just two minutes of focused effort daily.`,
-      upvotes: 1820, subreddit: subreddits[1] || "productivity",
-      threadUrl: "https://reddit.com/r/productivity/comments/example2",
-      threadTitle: `The 2-minute rule approach to tackling ${problem}`,
-      author: "AtomicHabitsFan", date: day(7), score: 14.8,
+      text: `The two-minute rule changed everything for me: if something takes less than two minutes, do it immediately. Applied to "${problem}", start with just two minutes of focused effort daily.`,
+      upvotes: 1820, sub: subreddits[1] || "productivity",
+      title: "Sample result — the two-minute rule", days: 7, score: 14.8,
     },
     {
-      text: `Track everything. What gets measured gets managed. I started a simple spreadsheet tracking my daily progress with "${problem}" and within 3 weeks I could see clear patterns. Awareness alone improved my situation by 40%.`,
-      upvotes: 1560, subreddit: subreddits[2] || "DecidingToBeBetter",
-      threadUrl: "https://reddit.com/r/DecidingToBeBetter/comments/example3",
-      threadTitle: `Tracking method that helped me beat ${problem}`,
-      author: "DataDrivenLife", date: day(14), score: 13.2,
+      text: `Track everything. What gets measured gets managed. A simple spreadsheet tracking daily progress with "${problem}" reveals clear patterns within weeks.`,
+      upvotes: 1560, sub: subreddits[2] || "DecidingToBeBetter",
+      title: "Sample result — track your progress", days: 14, score: 13.2,
     },
     {
-      text: `Community accountability was my breakthrough. I posted weekly updates about my "${problem}" journey in a relevant subreddit. The encouragement and shared experiences from strangers made all the difference.`,
-      upvotes: 1340, subreddit: subreddits[0] || "selfimprovement",
-      threadUrl: "https://reddit.com/r/selfimprovement/comments/example4",
-      threadTitle: `How community accountability solved my ${problem} struggles`,
-      author: "TogetherStrong", date: day(5), score: 12.6,
+      text: `Community accountability is a common breakthrough: posting weekly updates about a "${problem}" journey in a relevant community keeps you honest and encouraged.`,
+      upvotes: 1340, sub: subreddits[0] || "selfimprovement",
+      title: "Sample result — community accountability", days: 5, score: 12.6,
     },
     {
-      text: `Change your environment, not your willpower. I removed all triggers related to "${problem}" from my surroundings and replaced them with positive cues. Willpower is a limited resource — design your environment to make the right choice the easy choice.`,
-      upvotes: 1190, subreddit: subreddits[1] || "GetDisciplined",
-      threadUrl: "https://reddit.com/r/GetDisciplined/comments/example5",
-      threadTitle: `Environment design > willpower for ${problem}`,
-      author: "EnvironmentEngineer", date: day(10), score: 11.9,
+      text: `Change your environment, not your willpower. Remove triggers related to "${problem}" from your surroundings and replace them with positive cues — make the right choice the easy choice.`,
+      upvotes: 1190, sub: subreddits[1] || "GetDisciplined",
+      title: "Sample result — environment design over willpower", days: 10, score: 11.9,
     },
     {
-      text: `I found that pairing "${problem}" work with something I enjoy was transformative. Listen to your favorite podcast or playlist only while working on this challenge. Your brain starts associating the activity with pleasure.`,
-      upvotes: 980, subreddit: subreddits[3] || "GetMotivated",
-      threadUrl: "https://reddit.com/r/GetMotivated/comments/example6",
-      threadTitle: `Temptation bundling trick for ${problem}`,
-      author: "DopamineHacker", date: day(8), score: 11.2,
+      text: `Pair "${problem}" work with something you enjoy — a favorite podcast or playlist reserved for this challenge. Your brain starts associating the activity with pleasure.`,
+      upvotes: 980, sub: subreddits[3] || "GetMotivated",
+      title: "Sample result — temptation bundling", days: 8, score: 11.2,
     },
     {
-      text: `Reframe "${problem}" as a skill to develop rather than a problem to solve. This mindset shift removes the pressure of finding a permanent fix and instead focuses on continuous improvement. Every small win is practice.`,
-      upvotes: 870, subreddit: subreddits[2] || "DecidingToBeBetter",
-      threadUrl: "https://reddit.com/r/DecidingToBeBetter/comments/example7",
-      threadTitle: `Skill-based mindset for overcoming ${problem}`,
-      author: "GrowthMindset", date: day(12), score: 10.5,
+      text: `Reframe "${problem}" as a skill to develop rather than a problem to solve. This removes the pressure of finding a permanent fix and focuses on continuous improvement.`,
+      upvotes: 870, sub: subreddits[2] || "DecidingToBeBetter",
+      title: "Sample result — treat it as a skill", days: 12, score: 10.5,
     },
     {
-      text: `The most practical thing that worked: set a 30-day challenge specifically for "${problem}". Commit publicly. The defined timeline creates urgency and the daily check-ins build unstoppable momentum. By day 21 it had become automatic.`,
-      upvotes: 760, subreddit: subreddits[4] || "productivity",
-      threadUrl: "https://reddit.com/r/productivity/comments/example8",
-      threadTitle: `30-day challenge method for ${problem}`,
-      author: "HabitBuilder", date: day(6), score: 9.8,
+      text: `Set a 30-day challenge specifically for "${problem}" and commit publicly. The defined timeline creates urgency and daily check-ins build momentum.`,
+      upvotes: 760, sub: subreddits[4] || "productivity",
+      title: "Sample result — the 30-day challenge", days: 6, score: 9.8,
     },
-  ].slice(0, config.solution.maxResults)
+  ]
+
+  return samples
+    .map((s) => ({
+      text: s.text,
+      upvotes: s.upvotes,
+      subreddit: s.sub,
+      threadUrl: subUrl(s.sub),
+      threadTitle: s.title,
+      date: day(s.days),
+      score: s.score,
+    }))
+    .slice(0, config.solution.maxResults)
 }

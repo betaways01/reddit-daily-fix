@@ -1,4 +1,4 @@
-import { AlertCircle, Search, Lightbulb, ArrowLeft } from "lucide-react"
+import { AlertCircle, Search, Lightbulb, ArrowLeft, FlaskConical } from "lucide-react"
 import type { Solution } from "../types/index.js"
 import SolutionCard from "./SolutionCard.js"
 
@@ -8,6 +8,7 @@ interface ResultsListProps {
   problem: string
   error: string | null
   onRetry: () => void
+  demo?: boolean
 }
 
 function LoadingSkeleton() {
@@ -47,6 +48,7 @@ export default function ResultsList({
   problem,
   error,
   onRetry,
+  demo = false,
 }: ResultsListProps) {
   if (loading) {
     return <LoadingSkeleton />
@@ -99,6 +101,20 @@ export default function ResultsList({
 
   return (
     <div className="page-enter max-w-2xl mx-auto mt-8">
+      {demo && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-700/60 dark:bg-amber-900/20">
+          <FlaskConical className="w-5 h-5 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              Sample data — not from Reddit
+            </p>
+            <p className="text-sm text-amber-700 dark:text-amber-400/90">
+              The Reddit API is not configured, so these are locally generated example
+              results. Configure API credentials to see real community solutions.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">
           Solutions for:{" "}
@@ -106,8 +122,11 @@ export default function ResultsList({
         </h2>
         <p className="text-gray-500 dark:text-gray-400 flex items-center gap-2">
           <Lightbulb className="w-4 h-4 text-yellow-500 dark:text-yellow-400" />
-          Found <strong>{solutions.length}</strong> community-tested solution
-          {solutions.length !== 1 ? "s" : ""} from Reddit
+          {demo ? (
+            <>Showing <strong>{solutions.length}</strong> sample solution{solutions.length !== 1 ? "s" : ""} (demo mode)</>
+          ) : (
+            <>Found <strong>{solutions.length}</strong> community-tested solution{solutions.length !== 1 ? "s" : ""} from Reddit</>
+          )}
         </p>
       </div>
 

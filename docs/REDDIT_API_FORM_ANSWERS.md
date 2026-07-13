@@ -2,6 +2,11 @@
 
 ## Copy-Paste Answers for Reddit Developer Form
 
+> These answers describe the app's **actual implemented behavior** (backend:
+> Node.js + snoowrap). Keep them in sync with the code — Reddit's Responsible
+> Builder Policy requires that you not misrepresent how or why you access
+> Reddit data.
+
 ---
 
 ### **Reddit account name**
@@ -14,7 +19,7 @@
 ### **What benefit/purpose will the bot/app have for Redditors?**
 
 ```
-RedditDailyFix empowers Redditors to solve recurring daily challenges by intelligently aggregating community-tested solutions from relevant subreddits. Users describe their challenge (e.g., motivation, anxiety, fitness, budgeting) and our app retrieves the most upvoted, practical, and recent solutions from trusted communities. This democratizes access to Reddit's collective wisdom, helping people implement real strategies that worked for others in similar situations. It transforms Reddit from a "search and scroll" experience into a targeted problem-solving tool.
+RedditDailyFix helps people solve recurring daily challenges by surfacing community-tested solutions from relevant public subreddits. Users describe a challenge (e.g., motivation, fitness, budgeting) and the app retrieves highly upvoted, recent advice from trusted communities, always linking back to the original Reddit thread. It turns "search and scroll" into targeted problem-solving while driving engagement back to Reddit: every result is attributed to its source subreddit and links to the full discussion on reddit.com.
 ```
 
 ---
@@ -22,37 +27,28 @@ RedditDailyFix empowers Redditors to solve recurring daily challenges by intelli
 ### **Provide a detailed description of what the Bot/App will be doing on the Reddit platform.**
 
 ```
-RedditDailyFix performs read-only operations on Reddit's public data:
+RedditDailyFix performs READ-ONLY operations on public Reddit data. Exactly what it does per user search:
 
-1. PROBLEM ANALYSIS: Users input a daily challenge they face (e.g., "I struggle with morning motivation")
+1. PROBLEM INPUT: The user types a daily challenge (max 200 characters), e.g. "I can't stay consistent with exercise".
 
-2. SUBREDDIT IDENTIFICATION: The app analyzes keywords and identifies 3-5 most relevant public subreddits (e.g., r/GetMotivated, r/productivity, r/ADHD)
+2. SUBREDDIT MATCHING: The app matches the query to 3-5 relevant public subreddits using a local keyword dictionary. Optionally, the user's own query text (never any Reddit content) is sent to an LLM to suggest better subreddit matches. The user can review and adjust the selected subreddits before searching.
 
-3. SOLUTION RETRIEVAL: Searches identified subreddits for posts from the last 30 days containing solutions to the problem
+3. CONTENT RETRIEVAL (via the official Data API, using the snoowrap client):
+   - Fetches up to 10 of the newest posts from each selected subreddit
+   - Keeps only posts whose title/body match the user's keywords
+   - Expands up to 5 top-level comment threads per matching post (depth 1)
+   - Keeps only comments/posts with at least 50 upvotes and at least 30 characters
+   - Skips anything marked [deleted] or [removed]
 
-4. COMMENT EXTRACTION: Fetches top-ranked comments (minimum 50 upvotes) from matching posts—these are the actual solutions
+4. RANKING & DISPLAY: Results are ranked by upvotes and keyword relevance, capped at 8, and shown with: solution text, upvote count, source subreddit, post date, and a prominent link to the original Reddit thread. Author usernames are NOT displayed or stored — attribution is to the community, and full credit is one click away on Reddit itself.
 
-5. RESULTS AGGREGATION: Ranks solutions by upvotes (community validation), recency, and relevance to user's problem
+5. CACHING & RATE RESPECT: Identical searches are served from a 5-minute cache to minimize API calls. The snoowrap client honors Reddit's rate-limit headers, our own inbound rate limiter caps client requests at 30/minute, and all requests carry a descriptive user agent identifying the app and operating account.
 
-6. PRESENTATION: Displays top 5-8 solutions in a clean interface showing:
-   - Solution text (the actual advice/strategy)
-   - Upvote count (credibility indicator)
-   - Source subreddit (which community provided it)
-   - Original Reddit thread link (for full context)
-   - Post date (recency validation)
-   - Author username (optional)
+6. DELETION COMPLIANCE: Logged-in users may bookmark a solution. Saved items are re-checked against Reddit (at most once per 24 hours per item) and automatically purged if the source post/comment has been deleted or removed.
 
-7. REDIRECTION: All results include clickable links back to original Reddit threads, keeping engagement on Reddit
+7. NO AI TRAINING: No Reddit content is ever sent to, or used to train, any AI/ML model. The only LLM usage is subreddit-name suggestion from the user's own query text.
 
-EXAMPLE FLOW:
-User Input: "I can't stay consistent with exercise"
-→ App identifies: r/fitness, r/loseit, r/bodyweightfitness
-→ Searches for relevant posts
-→ Extracts comments like: "Start with 3x10 minute sessions instead of hour workouts..." (1.2K upvotes)
-→ Displays results ranked by helpfulness
-→ User clicks link → views full Reddit discussion
-
-ZERO INTRUSION: The app reads public data only. No posting, commenting, voting, or modifying any Reddit content.
+ZERO INTRUSION: The app never posts, comments, votes, sends messages, or modifies anything on Reddit. If API credentials are absent (local development), the app shows locally generated placeholder results clearly labeled "Sample data — not from Reddit".
 ```
 
 ---
@@ -62,17 +58,13 @@ ZERO INTRUSION: The app reads public data only. No posting, commenting, voting, 
 ```
 Our app requires capabilities beyond Devvit's scope:
 
-1. CROSS-SUBREDDIT SEARCH: We need to search and aggregate content across multiple subreddits simultaneously. Devvit widgets are limited to single-subreddit context.
+1. CROSS-SUBREDDIT SEARCH: We aggregate content across 3-5 subreddits per query. Devvit apps are scoped to a single-subreddit context.
 
-2. EXTERNAL UI HOSTING: The app is a standalone web platform (not a subreddit widget), requiring external hosting infrastructure and full control over user experience.
+2. EXTERNAL UI HOSTING: The app is a standalone web platform (not a subreddit widget), hosted on standard web infrastructure with its own frontend.
 
-3. HISTORICAL DATA ACCESS: We need to query posts from across the past 30 days, not just real-time subreddit activity.
+3. STANDALONE OPERATION: The app serves users independent of any subreddit membership. It authenticates to the Data API as a single dedicated script-type app account (OAuth2), used exclusively for this app's read-only functions.
 
-4. STANDALONE AUTHENTICATION: The app serves users independent of subreddit membership, requiring its own OAuth flow separate from Devvit's context.
-
-5. INDEPENDENT DEPLOYMENT: We plan to host on standard web infrastructure (Vercel + backend), not within Reddit's Devvit ecosystem.
-
-Devvit is excellent for in-subreddit tools, but RedditDailyFix is designed as an external aggregation service that directs users back to Reddit for their solutions.
+Devvit is excellent for in-subreddit tools, but RedditDailyFix is an external aggregation service that directs users back to Reddit for the full discussions.
 ```
 
 ---
@@ -80,16 +72,15 @@ Devvit is excellent for in-subreddit tools, but RedditDailyFix is designed as an
 ### **Provide a link to source code or platform that will access the API.**
 
 ```
-GitHub Repository: https://github.com/[YOUR_USERNAME]/reddit-daily-fix
+GitHub Repository (public): https://github.com/betaways01/reddit-daily-fix
+Live platform: https://dazzling-intuition-production-c3a0.up.railway.app
+(currently running in clearly-labeled demo mode until API credentials are granted)
 
-[BEFORE SUBMISSION: Create a GitHub repo and add this link]
-
-Repository will contain:
-- Frontend code (React + Tailwind CSS)
-- Backend code (Node.js + PRAW.js)
+Repository contains:
+- Frontend (React + Tailwind CSS)
+- Backend (Node.js + Express + snoowrap)
 - README with full documentation
-- .env.example for API credentials
-- Deployment instructions
+- .env.example for API credentials (credentials are never committed)
 
 The app is fully open-source and publicly available for community review.
 ```
@@ -99,47 +90,17 @@ The app is fully open-source and publicly available for community review.
 ### **What subreddits do you intend to use the bot/app in?**
 
 ```
-READ-ONLY ACCESS to public subreddits across multiple categories:
+READ-ONLY ACCESS to public self-improvement and lifestyle subreddits. The app's built-in matching dictionary contains ~85 public communities (the full list is in backend/src/services/subredditMatcher.ts in the open-source repo), spanning these categories:
 
-MOTIVATION & PRODUCTIVITY:
-- r/GetMotivated
-- r/productivity
-- r/DecidingToBeBetter
-- r/GetDisciplined
+MOTIVATION & PRODUCTIVITY: r/GetMotivated, r/productivity, r/DecidingToBeBetter, r/GetDisciplined
+MENTAL HEALTH & WELLNESS: r/Anxiety, r/mentalhealth, r/depression, r/selfimprovement, r/Meditation
+HABITS & RECOVERY: r/addiction, r/stopdrinking, r/StopSmoking, r/sleep, r/insomnia
+FITNESS & HEALTH: r/fitness, r/loseit, r/running, r/bodyweightfitness, r/nutrition
+LEARNING & SKILLS: r/learnprogramming, r/GetStudying, r/languagelearning, r/IWantToLearn
+FINANCE & LIFESTYLE: r/personalfinance, r/budgetfood, r/frugal, r/minimalism
+RELATIONSHIPS & SOCIAL: r/relationships, r/dating_advice, r/socialskills, r/MakeNewFriendsHere
 
-MENTAL HEALTH & WELLNESS:
-- r/Anxiety
-- r/mentalhealth
-- r/stress
-- r/selfimprovement
-- r/socialanxiety
-
-FITNESS & HEALTH:
-- r/fitness
-- r/loseit
-- r/running
-- r/bodyweightfitness
-- r/HealthyFood
-
-LEARNING & SKILLS:
-- r/learnprogramming
-- r/GetStudying
-- r/languagelearning
-- r/IWantToLearn
-
-FINANCIAL & LIFESTYLE:
-- r/personalfinance
-- r/budgetfood
-- r/EatCheapAndHealthy
-- r/frugal
-- r/simpleliving
-
-HABITS & GOALS:
-- r/NoFap
-- r/sleep
-- r/GetOutOfBed
-
-The app supports dynamic subreddit discovery—users can search any public subreddit, not limited to the above list. These are examples of the most commonly queried communities.
+Users may also direct a search at other public subreddits (up to 10 per query). Because several matched communities cover sensitive topics (mental health, addiction), the app deliberately does NOT display or store author usernames, does not profile or infer anything about individual Redditors, and purges saved content when the source is deleted or removed on Reddit.
 ```
 
 ---
@@ -149,20 +110,21 @@ The app supports dynamic subreddit discovery—users can search any public subre
 ```
 [INSERT YOUR REDDIT USERNAME HERE]
 
-The app will operate under this account for read-only API access. All requests are made on behalf of this account using OAuth2 authentication.
+A dedicated script-type app account used exclusively for this app's read-only API access (no mixed personal use). All requests authenticate via OAuth2 and carry the user agent "RedditDailyFix/1.0 (by /u/<username>)".
 ```
 
 ---
 
 ## 🔑 Key Talking Points for Approval
 
-✅ **Community-First**: Directs users back to Reddit and original discussions  
-✅ **Read-Only**: No posting, commenting, voting, or modifying Reddit content  
-✅ **Helpful**: Solves real user problems by aggregating solutions  
-✅ **Transparent**: All sources are linked and attributed  
-✅ **Respectful**: Complies with Reddit API terms and rate limits  
-✅ **Open Source**: Code available for Reddit review  
-✅ **Ethical**: No scraping—uses official Reddit API only  
+✅ **Community-First**: Every result links back to the original Reddit thread
+✅ **Read-Only**: No posting, commenting, voting, messaging, or modifying content
+✅ **Privacy-Respecting**: No author usernames displayed or stored; no profiling of Redditors
+✅ **Deletion-Compliant**: Stored bookmarks are re-validated and purged when source content is deleted/removed on Reddit
+✅ **No AI Training**: Reddit content is never sent to or used to train AI models
+✅ **Rate-Respectful**: 5-minute result cache, rate-limit-aware client, descriptive user agent
+✅ **Non-Commercial**: Free, no ads, no monetization
+✅ **Open Source**: Code available for Reddit review
 
 ---
 
@@ -170,24 +132,11 @@ The app will operate under this account for read-only API access. All requests a
 
 Before submitting the form:
 
-- [ ] Create Reddit account (if not already done)
-- [ ] Create GitHub repo and add source code link
-- [ ] Replace `[YOUR_USERNAME]` with actual Reddit username
-- [ ] Review Reddit API Terms: https://www.reddit.com/dev/api
-- [ ] Read Responsible Builder Policy: https://www.reddit.com/r/modnews/
-- [ ] Prepare to receive API credentials in email
-- [ ] Create `.env` file with credentials (never commit to GitHub)
-
----
-
-## 🎯 Expected Timeline After Approval
-
-1. **Approval Email** (24-72 hours): Reddit grants API access
-2. **Credentials Received**: Client ID + Client Secret
-3. **Development** (1-2 weeks): Build and test the MVP
-4. **Beta Launch**: Deploy to production
-5. **Community Feedback**: Iterate based on user suggestions
-
----
-
-**You're ready to submit! This app will genuinely help people solve their daily challenges. 🚀**
+- [ ] Create/choose the dedicated Reddit account for the app
+- [x] Public GitHub repo: https://github.com/betaways01/reddit-daily-fix
+- [x] Live deployment: https://dazzling-intuition-production-c3a0.up.railway.app
+- [ ] Replace `[INSERT YOUR REDDIT USERNAME HERE]` placeholders with the app account's username
+- [ ] Review Reddit Data API Terms: https://www.reddit.com/dev/api
+- [ ] Read the Responsible Builder Policy: https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy
+- [ ] Verify these answers still match the code (search flow, filters, retention)
+- [ ] Create `.env` with credentials after approval (never commit to GitHub)

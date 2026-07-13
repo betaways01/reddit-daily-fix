@@ -4,9 +4,9 @@ export interface Solution {
   subreddit: string
   threadUrl: string
   threadTitle: string
-  author: string
   date: string
   score: number
+  sourceId?: string
 }
 
 export interface SearchResponse {
@@ -15,6 +15,7 @@ export interface SearchResponse {
   subreddits: string[]
   solutions: Solution[]
   count: number
+  demo?: boolean
 }
 
 export interface SubredditSuggestion {

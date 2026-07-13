@@ -5,7 +5,9 @@ import {
   createUser, getUserByEmail, getUserById, updateLastLogin,
   storeRefreshToken, getRefreshToken, deleteRefreshToken, deleteAllRefreshTokensForUser,
   saveSolution, unsaveSolution, getSavedSolutions, isSolutionSaved,
+  getStaleSavedSolutions, markSavedSolutionValidated, deleteSavedSolutionById,
 } from "../services/databaseService.js"
+import { isContentStillAvailable } from "../services/redditService.js"
 import {
   hashPassword, verifyPassword, signAccessToken, signRefreshToken, verifyRefreshToken,
 } from "../services/authService.js"
@@ -102,7 +104,33 @@ router.delete("/saved", authenticate, async (req: AuthenticatedRequest, res: Res
   res.json({ success: true })
 })
 
+// Reddit's terms require stored copies of content to be purged when the source
+// is deleted or removed. Saved solutions are re-checked against Reddit at most
+// once per 24h per entry (max 20 per request) before being returned.
+const REVALIDATION_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+async function revalidateSavedSolutions(userId: string): Promise<void> {
+  const cutoff = new Date(Date.now() - REVALIDATION_INTERVAL_MS)
+    .toISOString().replace("T", " ").slice(0, 19)
+  const stale = getStaleSavedSolutions(userId, cutoff)
+
+  for (const entry of stale) {
+    const available = await isContentStillAvailable(entry.sourceId)
+    if (available === false) {
+      deleteSavedSolutionById(entry.id)
+    } else if (available === true) {
+      markSavedSolutionValidated(entry.id)
+    }
+    // null → couldn't verify (API unconfigured or transient error): keep and retry later
+  }
+}
+
 router.get("/saved", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await revalidateSavedSolutions(req.userId!)
+  } catch {
+    // Revalidation is best-effort — never block the user's saved list
+  }
   const saved = getSavedSolutions(req.userId!)
   res.json({ success: true, saved, count: saved.length })
 })
